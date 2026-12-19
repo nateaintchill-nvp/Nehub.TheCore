@@ -161,6 +161,13 @@ html.g3d #nehub,html.g3d #core{display:none!important}
 #s3d-choice[hidden]{display:none}
 #s3d-choice .g3d-btn{font-size:.85rem;padding:.62rem 1.15rem}
 #ch-2{animation:partyGlow 1.6s ease-in-out infinite;color:#ffe699;background:rgba(22,18,10,.82);border-color:rgba(212,175,55,.8)}
+
+/* ===== Bảng hướng dẫn các nút (ngoài cổng) ===== */
+.gd-list{list-style:none;margin:0;padding:0}
+.gd-list li{display:flex;gap:.75rem;align-items:flex-start;padding:.55rem 0;border-bottom:1px solid rgba(212,175,55,.14)}
+.gd-k{flex:none;width:6.4rem;text-align:center;padding:.3rem .35rem;border-radius:999px;border:1px solid rgba(212,175,55,.45);color:#f3e7c0;font:400 .7rem/1.3 Inter,sans-serif}
+.gd-list li span:last-child{flex:1;text-align:left;font-size:.82rem;line-height:1.5}
+.gd-ok{display:block;margin:1rem auto 0;padding:.65rem 1.6rem;border:0;border-radius:999px;background:#d4af37;color:#122419;font:500 .8rem Inter,sans-serif;letter-spacing:.05em;cursor:pointer}
 </style>
 </head>
 <body class="overflow-hidden selection:bg-vintage-gold selection:text-forest-green">
@@ -605,7 +612,11 @@ const intro=document.createElement('div');intro.id='s3d-intro';intro.className='
 intro.innerHTML='<button type="button" id="s3d-intro-lang" class="g3d-btn" style="position:absolute;right:1rem;top:max(1rem,env(safe-area-inset-top))" aria-label="Tiếng Việt / English">VI / EN</button><div class="intro-w"><p id="intro-a"></p><h2 id="intro-b"></h2></div><button type="button" id="intro-cta" class="intro-cta"><span id="intro-c"></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>';
 split.appendChild(intro);
 document.getElementById('s3d-intro-lang').onclick=()=>{const b=document.querySelector('#s3d-stack [data-lang]');if(b)b.click()};
-document.getElementById('intro-cta').onclick=()=>{introOn=false;intro.classList.add('out');updCtl();setTimeout(()=>intro.remove(),1500)};
+document.getElementById('intro-cta').onclick=()=>{introOn=false;intro.classList.add('out');updCtl();setTimeout(()=>intro.remove(),1500);
+ // Khách vào lần đầu: tự mở bảng hướng dẫn khi nhân vật đang đứng ngoài cổng
+ let seen=false;try{seen=localStorage.getItem('guideSeen')==='1'}catch(_){}
+ if(!seen)setTimeout(()=>{if(stage==='outside'&&!mapOpen&&!qOpen)openGuide()},1300);
+};
 
 /* ---- Nhiệm vụ: xoa bụng Chi 5 lần, không chạm Aki → voucher 5% ---- */
 const QN=5,QCODE='CHI-5OFF';
@@ -669,6 +680,46 @@ stack.insertBefore(questBtn,outBtn);
 stack.insertBefore(partyWrap,outBtn);
 const langBtn=split.querySelector('[data-lang]');
 if(langBtn){langBtn.dataset.oc=langBtn.className;langBtn.className='g3d-btn';stack.insertBefore(langBtn,outBtn)}
+/* ---- Hướng dẫn sử dụng các nút (chỉ hiện khi đứng ngoài cổng) ---- */
+let gOpen=false;
+const helpBtn=document.createElement('button');helpBtn.type='button';helpBtn.id='s3d-help';helpBtn.className='g3d-btn';
+stack.prepend(helpBtn);
+const gd=document.createElement('div');gd.className='mapm g3d-el';gd.hidden=true;gd.setAttribute('role','dialog');gd.setAttribute('aria-modal','true');
+gd.innerHTML='<div class="mapm-card"><div class="mapm-h"><div><b id="gd-t"></b><small id="gd-s"></small></div><button type="button" class="mapm-x" id="gd-x" aria-label="Close">&times;</button></div><div class="q-body" id="gd-b"></div></div>';
+split.appendChild(gd);
+function renderGuide(){
+ const en=lang==='en',g=id=>document.getElementById(id);
+ const list=rows=>'<ul class="gd-list">'+rows.map(([k,vi,e])=>'<li><span class="gd-k">'+k+'</span><span>'+(en?e:vi)+'</span></li>').join('')+'</ul>';
+ helpBtn.textContent=en?'❔ Guide':'❔ Hướng dẫn';
+ g('gd-t').textContent=en?'HOW TO PLAY':'HƯỚNG DẪN';
+ g('gd-s').textContent=en?'What each button does':'Mỗi nút dùng để làm gì';
+ const top=[
+  ['☀ / ☾','Đổi ngày / đêm. Trang sẽ tải lại. Mỗi buổi có hoạt động và nhiệm vụ riêng.','Switch day / night. The page reloads. Each has its own activities and quest.'],
+  ['♂ / ♀','Đổi nhân vật nam hoặc nữ.','Switch between a male and female character.'],
+  [en?'Map':'Bản đồ','Xem vị trí quán và mở Google Maps để chỉ đường.','See where we are and open Google Maps for directions.'],
+  [en?'🎁 Quests':'🎁 Nhiệm vụ','Xem 2 nhiệm vụ nhỏ và tiến độ. Xoa bụng Chi để nhận voucher 5%.','See the 2 mini quests and your progress. Chi’s belly rubs earn a 5% voucher.'],
+  [en?'Guests':'Số người','Chọn đi 1–5 người, bạn đồng hành sẽ xuất hiện cạnh bạn.','Pick 1–5 guests and your friends appear beside you.'],
+  ['VI / EN','Đổi ngôn ngữ Việt / Anh.','Switch Vietnamese / English.']
+ ];
+ if(NIGHT)top.push(['🔊 / 🔇','Bật / tắt âm thanh buổi tối.','Turn night sounds on / off.']);
+ const move=[
+  [en?'Gate':'Cổng','<b>Chạm vào cánh cổng</b> (chấm sáng vàng) để bước vào sân.','<b>Tap the gate</b> (glowing dot) to walk into the yard.'],
+  [en?'Drag':'Kéo màn hình','Kéo ngón tay hoặc chuột để nhìn xung quanh.','Drag with finger or mouse to look around.']
+ ];
+ const inside=[
+  [en?'Joystick':'Cần tròn','Di chuyển nhân vật. Máy tính dùng WASD hoặc phím mũi tên.','Move your character. On a computer use WASD or arrow keys.'],
+  [en?'Tap':'Chạm','Chạm xuống đất để đi tới đó. Chạm vào người, cún hoặc cửa để tương tác.','Tap the ground to walk there. Tap people, dogs or doors to interact.'],
+  [en?'← Outside':'← Ra cổng','Quay lại đứng trước cổng.','Go back outside the gate.']
+ ];
+ g('gd-b').innerHTML='<h5 class="q-h">'+(en?'At the gate':'Ngoài cổng')+'</h5>'+list(move)+'<div class="q-sep"></div><h5 class="q-h">'+(en?'Buttons':'Các nút')+'</h5>'+list(top)+'<div class="q-sep"></div><h5 class="q-h">'+(en?'Once inside':'Khi đã vào trong')+'</h5>'+list(inside)+'<button type="button" class="gd-ok" id="gd-ok">'+(en?'Got it!':'Hiểu rồi!')+'</button>';
+ g('gd-ok').onclick=closeGuide;
+}
+function openGuide(){gOpen=true;partyPop.classList.remove('open');renderGuide();gd.hidden=false;try{localStorage.setItem('guideSeen','1')}catch(_){}}
+function closeGuide(){gOpen=false;gd.hidden=true}
+helpBtn.onclick=openGuide;
+document.getElementById('gd-x').onclick=closeGuide;
+gd.addEventListener('pointerdown',e=>{if(e.target===gd)closeGuide()});
+
 const partyBtn=document.getElementById('s3d-party-btn');
 const partyPop=document.getElementById('s3d-party-pop');
 partyBtn.onclick=e=>{e.stopPropagation();partyPop.classList.toggle('open')};
@@ -702,6 +753,7 @@ function updCtl(){
  partyWrap.style.display=v?'flex':'none';
  questBtn.style.display=v?'inline-flex':'none';
  partyBtn.classList.toggle('cta-glow',stage==='outside');
+ helpBtn.style.display=(v&&stage==='outside')?'inline-flex':'none';
 }
 const MAPSVG=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2102 1193" preserveAspectRatio="xMidYMid meet" role="img" aria-label="ne'hub x The Core map">
 <defs>
@@ -844,6 +896,7 @@ window.sync3DLang=()=>{
  const en=lang==='en';
  mapTxt();updCtl();
  renderQuest();
+ renderGuide();
  const ia=document.getElementById('intro-a');
  if(ia){ia.textContent=en?'Welcome to':'Chào mừng đến với';document.getElementById('intro-b').textContent="ne'hub & The Core";document.getElementById('intro-c').textContent=en?'Visit us?':'Ghé thăm tụi mình?'}
  const ptEl=document.getElementById('s3d-party-t');
@@ -1939,7 +1992,8 @@ addEventListener('keydown',e=>{
  if(e.code==='Escape'&&choiceOpen){closeChoice();if(sion)sion.talkT=.4;return}
  if(e.code==='Escape'&&qOpen){closeQuest();return}
  if(e.code==='Escape'&&mapOpen){closeMap();return}
- if(mapOpen||qOpen||choiceOpen)return;
+ if(e.code==='Escape'&&gOpen){closeGuide();return}
+ if(mapOpen||qOpen||choiceOpen||gOpen)return;
  if(e.target&&/INPUT|TEXTAREA/.test(e.target.tagName))return;
  keys[e.code]=true;
  if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code)&&stage==='inside')e.preventDefault();
